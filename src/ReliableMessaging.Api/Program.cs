@@ -1,34 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using ReliableMessaging.Api.Endpoints;
+using ReliableMessaging.Api.Errors;
+using ReliableMessaging.Api.Messaging;
+using ReliableMessaging.Api.Notifications;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+builder.Services.AddDbContext<ErrorCatalogDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("PostgreSql")));
+builder.Services.AddScoped<IErrorCatalog, ErrorCatalog>();
+builder.Services.AddScoped<ErrorReplayService>();
+builder.Services.AddSingleton<IProviderModeState, ProviderModeState>();
+builder.Services.AddSingleton<INotificationProvider, FakeNotificationProvider>();
+builder.Services.AddScoped<INotificationPublisher, NotificationPublisher>();
+builder.Services.AddReliableMessaging(builder.Configuration);
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ErrorCatalogDbContext>("postgresql");
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
+await using (var scope = app.Services.CreateAsyncScope())
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var dbContext = scope.ServiceProvider.GetRequiredService<ErrorCatalogDbContext>();
+    await dbContext.Database.EnsureCreatedAsync();
+}
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-});
-
+app.MapNotificationEndpoints();
+app.MapHealthChecks("/health");
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+public partial class Program;
