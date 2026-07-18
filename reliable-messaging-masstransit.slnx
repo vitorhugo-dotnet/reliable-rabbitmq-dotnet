@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReliableMessaging.Api/ReliableMessaging.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReliableMessaging.Tests/ReliableMessaging.Tests.csproj" />
+  </Folder>
+</Solution>
